@@ -1,45 +1,77 @@
 'use client'
 
 import { useState } from 'react'
+import useSWR from 'swr'
 import { toast } from 'sonner'
+import { RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { notebooksIniciais, type Notebook, type NotebookInput } from '@/lib/notebooks'
+import {
+  NOTEBOOKS_URL,
+  atualizarNotebook,
+  criarNotebook,
+  excluirNotebook,
+  listarNotebooks,
+  mensagemDeErro,
+  type Notebook,
+  type NotebookInput,
+} from '@/lib/notebooks'
 import { DeleteNotebookDialog } from './delete-notebook-dialog'
 import { EditNotebookDialog } from './edit-notebook-dialog'
 import { NotebookForm } from './notebook-form'
 import { NotebookTable } from './notebook-table'
 
 export function NotebookManager() {
-  const [notebooks, setNotebooks] = useState<Notebook[]>(notebooksIniciais)
-  const [proximoId, setProximoId] = useState(notebooksIniciais.length + 1)
+  const { data, error, isLoading, isValidating, mutate } = useSWR(NOTEBOOKS_URL, listarNotebooks, {
+    revalidateOnFocus: false,
+  })
+  const notebooks = data ?? []
   const [emEdicao, setEmEdicao] = useState<Notebook | null>(null)
   const [emExclusao, setEmExclusao] = useState<Notebook | null>(null)
 
-  function cadastrar(dados: NotebookInput) {
-    setNotebooks((atuais) => [...atuais, { id: proximoId, ...dados }])
-    setProximoId((id) => id + 1)
-    toast.success('Notebook cadastrado', { description: `${dados.marca} ${dados.modelo}` })
+  async function cadastrar(dados: NotebookInput) {
+    try {
+      const criado = await criarNotebook(dados)
+      await mutate()
+      toast.success('Notebook cadastrado', { description: `${criado.marca} ${criado.modelo}` })
+      return true
+    } catch (erro) {
+      toast.error('Não foi possível cadastrar', { description: mensagemDeErro(erro) })
+      return false
+    }
   }
 
-  function salvarEdicao(id: number, dados: NotebookInput) {
-    setNotebooks((atuais) => atuais.map((n) => (n.id === id ? { ...n, ...dados } : n)))
-    setEmEdicao(null)
-    toast.success('Alterações salvas', { description: `${dados.marca} ${dados.modelo}` })
+  async function salvarEdicao(id: string, dados: NotebookInput) {
+    try {
+      const atualizado = await atualizarNotebook(id, dados)
+      await mutate()
+      setEmEdicao(null)
+      toast.success('Alterações salvas', {
+        description: `${atualizado.marca} ${atualizado.modelo}`,
+      })
+      return true
+    } catch (erro) {
+      toast.error('Não foi possível salvar', { description: mensagemDeErro(erro) })
+      return false
+    }
   }
 
-  function excluir(id: number) {
-    const removido = notebooks.find((n) => n.id === id)
-    setNotebooks((atuais) => atuais.filter((n) => n.id !== id))
-    setEmExclusao(null)
-    if (removido) {
-      toast('Notebook excluído', { description: `${removido.marca} ${removido.modelo}` })
+  async function excluir(notebook: Notebook) {
+    try {
+      await excluirNotebook(notebook.id)
+      await mutate()
+      setEmExclusao(null)
+      toast.success('Notebook excluído', { description: `${notebook.marca} ${notebook.modelo}` })
+    } catch (erro) {
+      toast.error('Não foi possível excluir', { description: mensagemDeErro(erro) })
     }
   }
 
@@ -51,7 +83,12 @@ export function NotebookManager() {
           <CardDescription>Preencha os campos para cadastrar um registro.</CardDescription>
         </CardHeader>
         <CardContent>
-          <NotebookForm textoBotao="Cadastrar" limparAoEnviar onSubmit={cadastrar} />
+          <NotebookForm
+            textoBotao="Cadastrar"
+            textoEnviando="Cadastrando..."
+            limparAoEnviar
+            onSubmit={cadastrar}
+          />
         </CardContent>
       </Card>
 
@@ -59,15 +96,31 @@ export function NotebookManager() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <CardTitle>Notebooks cadastrados</CardTitle>
-            <Badge variant="secondary" aria-label={`${notebooks.length} registros`}>
-              {notebooks.length}
-            </Badge>
+            {data && (
+              <Badge variant="secondary" aria-label={`${notebooks.length} registros`}>
+                {notebooks.length}
+              </Badge>
+            )}
           </div>
           <CardDescription>Edite ou exclua os registros existentes.</CardDescription>
+          <CardAction>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => mutate()}
+              disabled={isValidating}
+              aria-label="Atualizar lista"
+            >
+              <RefreshCw className={isValidating ? 'animate-spin' : ''} aria-hidden="true" />
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent>
           <NotebookTable
             notebooks={notebooks}
+            carregando={isLoading}
+            erro={error && !data ? mensagemDeErro(error) : null}
+            onTentarNovamente={() => mutate()}
             onEditar={setEmEdicao}
             onExcluir={setEmExclusao}
           />

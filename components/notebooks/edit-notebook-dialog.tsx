@@ -13,7 +13,7 @@ import { NotebookForm } from './notebook-form'
 type EditNotebookDialogProps = {
   notebook: Notebook | null
   onFechar: () => void
-  onSalvar: (id: number, dados: NotebookInput) => void
+  onSalvar: (id: string, dados: NotebookInput) => Promise<boolean>
 }
 
 export function EditNotebookDialog({ notebook, onFechar, onSalvar }: EditNotebookDialogProps) {

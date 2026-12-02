@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,17 +11,31 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Spinner } from '@/components/ui/spinner'
 import type { Notebook } from '@/lib/notebooks'
 
 type DeleteNotebookDialogProps = {
   notebook: Notebook | null
   onFechar: () => void
-  onConfirmar: (id: number) => void
+  onConfirmar: (notebook: Notebook) => Promise<void>
 }
 
 export function DeleteNotebookDialog({ notebook, onFechar, onConfirmar }: DeleteNotebookDialogProps) {
+  const [excluindo, setExcluindo] = useState(false)
+
+  async function confirmar(event: React.MouseEvent) {
+    event.preventDefault()
+    if (!notebook || excluindo) return
+    setExcluindo(true)
+    await onConfirmar(notebook)
+    setExcluindo(false)
+  }
+
   return (
-    <AlertDialog open={notebook !== null} onOpenChange={(aberto) => !aberto && onFechar()}>
+    <AlertDialog
+      open={notebook !== null}
+      onOpenChange={(aberto) => !aberto && !excluindo && onFechar()}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Excluir notebook?</AlertDialogTitle>
@@ -36,12 +51,10 @@ export function DeleteNotebookDialog({ notebook, onFechar, onConfirmar }: Delete
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => notebook && onConfirmar(notebook.id)}
-          >
-            Excluir
+          <AlertDialogCancel disabled={excluindo}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={confirmar} disabled={excluindo}>
+            {excluindo && <Spinner aria-hidden="true" />}
+            {excluindo ? 'Excluindo...' : 'Excluir'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

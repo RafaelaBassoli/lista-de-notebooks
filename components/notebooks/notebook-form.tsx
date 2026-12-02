@@ -4,13 +4,15 @@ import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Spinner } from '@/components/ui/spinner'
 import type { NotebookInput } from '@/lib/notebooks'
 
 type NotebookFormProps = {
   valoresIniciais?: NotebookInput
   textoBotao: string
+  textoEnviando?: string
   limparAoEnviar?: boolean
-  onSubmit: (dados: NotebookInput) => void
+  onSubmit: (dados: NotebookInput) => Promise<boolean>
   onCancelar?: () => void
 }
 
@@ -26,6 +28,7 @@ function validar(dados: NotebookInput): Erros {
 export function NotebookForm({
   valoresIniciais = { marca: '', modelo: '' },
   textoBotao,
+  textoEnviando = 'Salvando...',
   limparAoEnviar = false,
   onSubmit,
   onCancelar,
@@ -34,16 +37,20 @@ export function NotebookForm({
   const [marca, setMarca] = useState(valoresIniciais.marca)
   const [modelo, setModelo] = useState(valoresIniciais.modelo)
   const [erros, setErros] = useState<Erros>({})
+  const [enviando, setEnviando] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (enviando) return
     const dados = { marca: marca.trim(), modelo: modelo.trim() }
     const novosErros = validar(dados)
     setErros(novosErros)
     if (Object.keys(novosErros).length > 0) return
 
-    onSubmit(dados)
-    if (limparAoEnviar) {
+    setEnviando(true)
+    const sucesso = await onSubmit(dados)
+    setEnviando(false)
+    if (sucesso && limparAoEnviar) {
       setMarca('')
       setModelo('')
     }
@@ -96,12 +103,13 @@ export function NotebookForm({
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancelar && (
-          <Button type="button" variant="outline" onClick={onCancelar}>
+          <Button type="button" variant="outline" onClick={onCancelar} disabled={enviando}>
             Cancelar
           </Button>
         )}
-        <Button type="submit" className={onCancelar ? '' : 'w-full'}>
-          {textoBotao}
+        <Button type="submit" className={onCancelar ? '' : 'w-full'} disabled={enviando}>
+          {enviando && <Spinner aria-hidden="true" />}
+          {enviando ? textoEnviando : textoBotao}
         </Button>
       </div>
     </form>
